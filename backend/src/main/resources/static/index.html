@@ -2875,5 +2875,1103 @@ document.addEventListener('click', e => {
   }
 });
 </script>
+
+<!-- TaskFlow Advanced Analytics Dashboard -->
+
+<style>
+.tf-analytics-launch {
+    padding: 9px 16px;
+    border: 1px solid #6366f1;
+    border-radius: 8px;
+    background: #4f46e5;
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.tf-analytics-launch:hover {
+    background: #4338ca;
+}
+
+.tf-analytics-dialog {
+    width: min(1150px, 94vw);
+    max-height: 90vh;
+    padding: 0;
+    border: 1px solid #334155;
+    border-radius: 18px;
+    background: #0f172a;
+    color: #f1f5f9;
+    overflow: auto;
+}
+
+.tf-analytics-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(5px);
+}
+
+.tf-analytics-shell {
+    padding: 28px;
+    font-family: inherit;
+}
+
+.tf-analytics-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 26px;
+}
+
+.tf-analytics-heading {
+    margin: 0;
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.tf-analytics-subtitle {
+    color: #94a3b8;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+.tf-analytics-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.tf-analytics-button {
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: 10px 16px;
+    background: #1e293b;
+    color: #f8fafc;
+    cursor: pointer;
+}
+
+.tf-analytics-button:hover {
+    background: #334155;
+}
+
+.tf-analytics-button:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.tf-analytics-button:focus-visible,
+.tf-analytics-launch:focus-visible {
+    outline: 3px solid #818cf8;
+    outline-offset: 3px;
+}
+
+.tf-analytics-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.tf-analytics-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.tf-analytics-card-label {
+    color: #94a3b8;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.tf-analytics-card-value {
+    font-size: 30px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.tf-analytics-blue {
+    color: #60a5fa;
+}
+
+.tf-analytics-green {
+    color: #4ade80;
+}
+
+.tf-analytics-orange {
+    color: #fb923c;
+}
+
+.tf-analytics-red {
+    color: #f87171;
+}
+
+.tf-analytics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.tf-analytics-panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 22px;
+    min-width: 0;
+}
+
+.tf-analytics-panel h3 {
+    font-size: 16px;
+    margin: 0 0 20px;
+}
+
+.tf-analytics-full {
+    grid-column: 1 / -1;
+}
+
+.tf-analytics-progress {
+    height: 10px;
+    border-radius: 10px;
+    background: #334155;
+    overflow: hidden;
+}
+
+.tf-analytics-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: #818cf8;
+    transition: width 0.35s ease;
+}
+
+.tf-analytics-progress-row {
+    margin-bottom: 18px;
+}
+
+.tf-analytics-progress-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+    margin-bottom: 9px;
+    overflow-wrap: anywhere;
+}
+
+.tf-analytics-deadline-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid #334155;
+    font-size: 13px;
+}
+
+.tf-analytics-deadline-row:last-child {
+    border-bottom: none;
+}
+
+.tf-analytics-trend {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: end;
+    gap: 10px;
+    min-height: 180px;
+}
+
+.tf-analytics-trend-column {
+    text-align: center;
+    min-width: 0;
+}
+
+.tf-analytics-trend-bars {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 5px;
+    height: 150px;
+}
+
+.tf-analytics-trend-bar {
+    width: 30%;
+    max-width: 24px;
+    min-width: 4px;
+    border-radius: 4px 4px 0 0;
+}
+
+.tf-analytics-created-bar {
+    background: #818cf8;
+}
+
+.tf-analytics-scheduled-bar {
+    background: #34d399;
+}
+
+.tf-analytics-trend-label {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: 10px;
+}
+
+.tf-analytics-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 18px;
+    font-size: 12px;
+}
+
+.tf-analytics-recommendations {
+    margin: 0;
+    padding-left: 22px;
+}
+
+.tf-analytics-recommendations li {
+    padding: 8px 0;
+    color: #cbd5e1;
+    line-height: 1.6;
+}
+
+.tf-analytics-status {
+    padding: 16px;
+    margin-bottom: 18px;
+    border-radius: 8px;
+    background: #1e293b;
+    color: #cbd5e1;
+}
+
+.tf-analytics-status:empty {
+    display: none;
+}
+
+.tf-analytics-empty {
+    padding: 18px 0;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.tf-analytics-workload {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 15px;
+}
+
+.tf-analytics-table-wrapper {
+    overflow-x: auto;
+}
+
+.tf-analytics-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.tf-analytics-table th,
+.tf-analytics-table td {
+    padding: 12px;
+    text-align: left;
+    border-bottom: 1px solid #334155;
+}
+
+.tf-analytics-table th {
+    color: #94a3b8;
+}
+
+@media (max-width: 850px) {
+    .tf-analytics-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tf-analytics-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    .tf-analytics-shell {
+        padding: 15px;
+    }
+
+    .tf-analytics-summary {
+        gap: 10px;
+    }
+
+    .tf-analytics-card {
+        padding: 14px;
+    }
+
+    .tf-analytics-card-value {
+        font-size: 23px;
+    }
+
+    .tf-analytics-panel {
+        padding: 15px;
+    }
+
+    .tf-analytics-trend {
+        gap: 4px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tf-analytics-progress-fill,
+    .tf-analytics-launch {
+        transition: none;
+    }
+}
+</style>
+
+<dialog
+    id="tf-analytics-dialog"
+    class="tf-analytics-dialog"
+    aria-labelledby="tf-analytics-title">
+
+    <div class="tf-analytics-shell">
+
+        <header class="tf-analytics-header">
+            <div>
+                <h2
+                    id="tf-analytics-title"
+                    class="tf-analytics-heading">
+                    Task Analytics
+                </h2>
+
+                <p class="tf-analytics-subtitle">
+                    Monitor your tasks, deadlines and productivity.
+                </p>
+            </div>
+
+            <div class="tf-analytics-actions">
+                <button
+                    id="tf-analytics-refresh"
+                    class="tf-analytics-button"
+                    type="button">
+                    Refresh
+                </button>
+
+                <button
+                    id="tf-analytics-close"
+                    class="tf-analytics-button"
+                    type="button">
+                    Close
+                </button>
+            </div>
+        </header>
+
+        <div
+            id="tf-analytics-status"
+            class="tf-analytics-status"
+            role="status"
+            aria-live="polite">
+        </div>
+
+        <section id="tf-analytics-content" hidden>
+
+            <div
+                id="tf-analytics-summary"
+                class="tf-analytics-summary">
+            </div>
+
+            <div class="tf-analytics-grid">
+
+                <section class="tf-analytics-panel">
+                    <h3>Task Completion</h3>
+                    <div id="tf-analytics-completion"></div>
+                </section>
+
+                <section class="tf-analytics-panel">
+                    <h3>Priority Distribution</h3>
+                    <div id="tf-analytics-priorities"></div>
+                </section>
+
+                <section class="tf-analytics-panel">
+                    <h3>Deadline Analysis</h3>
+                    <div id="tf-analytics-deadlines"></div>
+                </section>
+
+                <section class="tf-analytics-panel">
+                    <h3>Workload Overview</h3>
+                    <div id="tf-analytics-workload"></div>
+                </section>
+
+                <section class="tf-analytics-panel tf-analytics-full">
+                    <h3>Weekly Activity</h3>
+                    <div
+                        id="tf-analytics-trend"
+                        class="tf-analytics-trend">
+                    </div>
+
+                    <div class="tf-analytics-legend">
+                        <span class="tf-analytics-blue">
+                            ■ Created tasks
+                        </span>
+                        <span class="tf-analytics-green">
+                            ■ Scheduled tasks
+                        </span>
+                    </div>
+                </section>
+
+                <section class="tf-analytics-panel tf-analytics-full">
+                    <h3>Category Performance</h3>
+                    <div
+                        id="tf-analytics-categories"
+                        class="tf-analytics-table-wrapper">
+                    </div>
+                </section>
+
+                <section class="tf-analytics-panel">
+                    <h3>Subtask Progress</h3>
+                    <div id="tf-analytics-subtasks"></div>
+                </section>
+
+                <section class="tf-analytics-panel">
+                    <h3>Productivity Recommendations</h3>
+                    <ul
+                        id="tf-analytics-recommendations"
+                        class="tf-analytics-recommendations">
+                    </ul>
+                </section>
+
+            </div>
+        </section>
+    </div>
+</dialog>
+
+<script>
+(function initializeTaskAnalytics() {
+
+    "use strict";
+
+    const dialog = document.getElementById(
+        "tf-analytics-dialog"
+    );
+
+    const status = document.getElementById(
+        "tf-analytics-status"
+    );
+
+    const content = document.getElementById(
+        "tf-analytics-content"
+    );
+
+    const refreshButton = document.getElementById(
+        "tf-analytics-refresh"
+    );
+
+    let requestVersion = 0;
+
+    function element(tag, className, value) {
+
+        const node = document.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        if (value !== undefined) {
+            node.textContent = String(value);
+        }
+
+        return node;
+    }
+
+    function target(name) {
+        return document.getElementById(
+            "tf-analytics-" + name
+        );
+    }
+
+    function number(value) {
+
+        const parsed = Number(value);
+
+        return Number.isFinite(parsed)
+            ? Math.max(0, parsed)
+            : 0;
+    }
+
+    function percentage(value) {
+        return Math.min(100, number(value));
+    }
+
+    function emptyMessage(container, message) {
+
+        container.replaceChildren(
+            element(
+                "div",
+                "tf-analytics-empty",
+                message
+            )
+        );
+    }
+
+    function summaryCard(label, value, color) {
+
+        const card = element(
+            "article",
+            "tf-analytics-card"
+        );
+
+        card.append(
+            element(
+                "div",
+                "tf-analytics-card-label",
+                label
+            ),
+            element(
+                "div",
+                "tf-analytics-card-value " + color,
+                value
+            )
+        );
+
+        return card;
+    }
+
+    function progressRow(label, value, detail) {
+
+        const progress = percentage(value);
+
+        const row = element(
+            "div",
+            "tf-analytics-progress-row"
+        );
+
+        const heading = element(
+            "div",
+            "tf-analytics-progress-label"
+        );
+
+        heading.append(
+            element("span", "", label),
+            element("span", "", detail)
+        );
+
+        const track = element(
+            "div",
+            "tf-analytics-progress"
+        );
+
+        track.setAttribute("role", "progressbar");
+        track.setAttribute("aria-label", label);
+        track.setAttribute("aria-valuemin", "0");
+        track.setAttribute("aria-valuemax", "100");
+        track.setAttribute("aria-valuenow", progress);
+
+        const fill = element(
+            "div",
+            "tf-analytics-progress-fill"
+        );
+
+        fill.style.width = progress + "%";
+
+        track.append(fill);
+        row.append(heading, track);
+
+        return row;
+    }
+
+    function detailRow(label, value, color) {
+
+        const row = element(
+            "div",
+            "tf-analytics-deadline-row"
+        );
+
+        row.append(
+            element("span", "", label),
+            element("strong", color || "", value)
+        );
+
+        return row;
+    }
+
+    function renderSummary(data) {
+
+        const overview = data.overview || {};
+        const deadlines = data.deadlines || {};
+
+        target("summary").replaceChildren(
+            summaryCard(
+                "Total Tasks",
+                number(overview.totalTasks),
+                "tf-analytics-blue"
+            ),
+            summaryCard(
+                "Completed",
+                number(overview.completedTasks),
+                "tf-analytics-green"
+            ),
+            summaryCard(
+                "Pending",
+                number(overview.pendingTasks) +
+                    number(overview.inProgressTasks),
+                "tf-analytics-orange"
+            ),
+            summaryCard(
+                "Overdue",
+                number(deadlines.overdue),
+                "tf-analytics-red"
+            )
+        );
+    }
+
+    function renderCompletion(overview) {
+
+        const total = number(overview.totalTasks);
+        const completed = number(overview.completedTasks);
+        const rate = percentage(overview.completionRate);
+
+        target("completion").replaceChildren(
+            progressRow(
+                "Overall completion",
+                rate,
+                rate.toFixed(1) + "%"
+            ),
+            detailRow("Completed tasks", completed),
+            detailRow(
+                "Remaining tasks",
+                Math.max(0, total - completed)
+            ),
+            detailRow(
+                "In progress",
+                number(overview.inProgressTasks)
+            )
+        );
+    }
+
+    function renderPriorities(priorities) {
+
+        const container = target("priorities");
+
+        container.replaceChildren();
+
+        ["HIGH", "MEDIUM", "LOW"].forEach(priority => {
+
+            const item = priorities[priority] || {};
+
+            const total = number(item.total);
+            const completed = number(item.completed);
+
+            container.append(
+                progressRow(
+                    priority,
+                    item.completionRate,
+                    completed + " / " + total
+                )
+            );
+        });
+    }
+
+    function renderDeadlines(deadlines) {
+
+        const fields = [
+            ["Overdue", "overdue", "tf-analytics-red"],
+            ["Due today", "dueToday", "tf-analytics-orange"],
+            ["Due tomorrow", "dueTomorrow", ""],
+            ["Next 2–7 days", "dueInTwoToSevenDays", ""],
+            ["Due later", "dueLater", ""],
+            ["Without deadline", "withoutDeadline", ""]
+        ];
+
+        target("deadlines").replaceChildren(
+            ...fields.map(([label, key, color]) =>
+                detailRow(
+                    label,
+                    number(deadlines[key]),
+                    color
+                )
+            )
+        );
+    }
+
+    function renderWorkload(workload) {
+
+        const level = workload.level || "UNKNOWN";
+
+        const colors = {
+            HIGH: "tf-analytics-red",
+            MODERATE: "tf-analytics-orange",
+            LOW: "tf-analytics-green"
+        };
+
+        target("workload").replaceChildren(
+            element(
+                "div",
+                "tf-analytics-workload " +
+                    (colors[level] || ""),
+                level
+            ),
+            detailRow(
+                "Pending tasks",
+                number(workload.pendingTasks)
+            ),
+            detailRow(
+                "High-priority tasks",
+                number(workload.urgentTasks)
+            ),
+            detailRow(
+                "Overdue tasks",
+                number(workload.overdueTasks)
+            )
+        );
+    }
+
+    function renderTrend(trend) {
+
+        const container = target("trend");
+
+        container.replaceChildren();
+
+        if (!Array.isArray(trend) || !trend.length) {
+
+            emptyMessage(
+                container,
+                "No weekly activity available."
+            );
+
+            return;
+        }
+
+        const maximum = Math.max(
+            1,
+            ...trend.flatMap(day => [
+                number(day.createdTasks),
+                number(day.scheduledTasks)
+            ])
+        );
+
+        trend.forEach(day => {
+
+            const column = element(
+                "div",
+                "tf-analytics-trend-column"
+            );
+
+            const bars = element(
+                "div",
+                "tf-analytics-trend-bars"
+            );
+
+            const values = [
+                [
+                    "Created",
+                    number(day.createdTasks),
+                    "tf-analytics-created-bar"
+                ],
+                [
+                    "Scheduled",
+                    number(day.scheduledTasks),
+                    "tf-analytics-scheduled-bar"
+                ]
+            ];
+
+            values.forEach(([label, value, color]) => {
+
+                const bar = element(
+                    "div",
+                    "tf-analytics-trend-bar " + color
+                );
+
+                bar.style.height =
+                    (value / maximum * 100) + "%";
+
+                bar.title = label + ": " + value;
+
+                bar.setAttribute("role", "img");
+
+                bar.setAttribute(
+                    "aria-label",
+                    day.date + " " + label + ": " + value
+                );
+
+                bars.append(bar);
+            });
+
+            const label = element(
+                "div",
+                "tf-analytics-trend-label",
+                String(day.date || "").slice(5)
+            );
+
+            column.append(bars, label);
+            container.append(column);
+        });
+    }
+
+    function renderCategories(categories) {
+
+        const container = target("categories");
+
+        const entries = Object.entries(categories);
+
+        if (!entries.length) {
+
+            emptyMessage(
+                container,
+                "Create categorized tasks to view performance."
+            );
+
+            return;
+        }
+
+        const table = element(
+            "table",
+            "tf-analytics-table"
+        );
+
+        const header = element("thead");
+        const headingRow = element("tr");
+
+        [
+            "Category",
+            "Total",
+            "Completed",
+            "Remaining",
+            "Completion"
+        ].forEach(label => {
+
+            const cell = element("th", "", label);
+
+            cell.scope = "col";
+            headingRow.append(cell);
+        });
+
+        header.append(headingRow);
+
+        const body = element("tbody");
+
+        entries.sort((a, b) =>
+            number(b[1].total) - number(a[1].total)
+        );
+
+        entries.forEach(([category, item]) => {
+
+            const row = element("tr");
+
+            [
+                category,
+                number(item.total),
+                number(item.completed),
+                number(item.remaining),
+                percentage(item.completionRate)
+                    .toFixed(1) + "%"
+            ].forEach(value => {
+                row.append(element("td", "", value));
+            });
+
+            body.append(row);
+        });
+
+        table.append(header, body);
+        container.replaceChildren(table);
+    }
+
+    function renderSubtasks(subtasks) {
+
+        target("subtasks").replaceChildren(
+            progressRow(
+                "Subtask completion",
+                subtasks.completionRate,
+                percentage(subtasks.completionRate)
+                    .toFixed(1) + "%"
+            ),
+            detailRow(
+                "Total subtasks",
+                number(subtasks.totalSubtasks)
+            ),
+            detailRow(
+                "Completed subtasks",
+                number(subtasks.completedSubtasks)
+            ),
+            detailRow(
+                "Remaining subtasks",
+                number(subtasks.remainingSubtasks)
+            ),
+            detailRow(
+                "Tasks with subtasks",
+                number(subtasks.tasksWithSubtasks)
+            )
+        );
+    }
+
+    function renderRecommendations(recommendations) {
+
+        const container = target("recommendations");
+
+        container.replaceChildren();
+
+        const items = Array.isArray(recommendations)
+            ? recommendations
+            : [];
+
+        if (!items.length) {
+
+            container.append(
+                element(
+                    "li",
+                    "",
+                    "No recommendations available."
+                )
+            );
+
+            return;
+        }
+
+        items.forEach(message => {
+
+            container.append(
+                element("li", "", message)
+            );
+        });
+    }
+
+    function renderAnalytics(data) {
+
+        renderSummary(data);
+        renderCompletion(data.overview || {});
+        renderPriorities(data.priorities || {});
+        renderDeadlines(data.deadlines || {});
+        renderWorkload(data.workload || {});
+        renderTrend(data.weeklyTrend || []);
+        renderCategories(data.categories || {});
+        renderSubtasks(data.subtasks || {});
+        renderRecommendations(data.recommendations || []);
+
+        content.hidden = false;
+    }
+
+    async function loadAnalytics() {
+
+        const version = ++requestVersion;
+        const sessionToken = authToken;
+
+        content.hidden = true;
+        refreshButton.disabled = true;
+
+        status.textContent = "Loading task analytics...";
+
+        try {
+
+            if (!sessionToken) {
+                throw new Error("Please sign in first.");
+            }
+
+            const data = await api(
+                "GET",
+                "/api/tasks/analytics"
+            );
+
+            if (
+                version !== requestVersion ||
+                sessionToken !== authToken ||
+                !dialog.open
+            ) {
+                return;
+            }
+
+            if (!data || typeof data !== "object") {
+                throw new Error("Analytics data is unavailable.");
+            }
+
+            renderAnalytics(data);
+
+            status.textContent = data.generatedOn
+                ? "Report date: " + data.generatedOn
+                : "";
+
+        } catch (error) {
+
+            if (version === requestVersion) {
+
+                status.textContent =
+                    "Unable to load analytics. " +
+                    error.message;
+            }
+
+        } finally {
+
+            if (version === requestVersion) {
+                refreshButton.disabled = false;
+            }
+        }
+    }
+
+    function openAnalytics() {
+
+        if (!authToken) {
+            return;
+        }
+
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+
+        loadAnalytics();
+    }
+
+    function closeAnalytics() {
+
+        requestVersion++;
+        content.hidden = true;
+        refreshButton.disabled = false;
+
+        if (dialog.open) {
+            dialog.close();
+        }
+    }
+
+    function installLaunchButton() {
+
+        const logoutButton = document.querySelector(
+            'button[onclick="logout()"]'
+        );
+
+        if (!logoutButton) {
+            return;
+        }
+
+        const button = element(
+            "button",
+            "tf-analytics-launch",
+            "Analytics"
+        );
+
+        button.type = "button";
+
+        button.addEventListener(
+            "click",
+            openAnalytics
+        );
+
+        logoutButton.before(button);
+    }
+
+    refreshButton.addEventListener(
+        "click",
+        loadAnalytics
+    );
+
+    target("close").addEventListener(
+        "click",
+        closeAnalytics
+    );
+
+    dialog.addEventListener(
+        "close",
+        function () {
+            requestVersion++;
+            content.hidden = true;
+            refreshButton.disabled = false;
+        }
+    );
+
+    installLaunchButton();
+
+})();
+</script>
+<!-- End TaskFlow Advanced Analytics Dashboard -->
+
 </body>
 </html>
