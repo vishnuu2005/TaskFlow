@@ -42,4 +42,19 @@ void rejectsLongCategory() {
         () -> TaskCategoryValidator.normalize("a".repeat(51)));
 }
 
+
+@Test
+void preservesCategoryOrder() {
+    assertEquals(
+        List.of("Study", "Work", "General"),
+        TaskCategoryValidator.uniqueCategories(
+            List.of("Study", "study", "Work", "", "work")));
+
+    assertTrue(TaskCategoryValidator.sameCategory(
+        " Software   Development ",
+        "software development"));
+
+    assertEquals(List.of(),
+        TaskCategoryValidator.uniqueCategories(List.of()));
+}
 }
