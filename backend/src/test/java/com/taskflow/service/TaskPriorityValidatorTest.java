@@ -34,4 +34,13 @@ void ranksPriorities() {
         > TaskPriorityValidator.rank("LOW"));
 }
 
+
+@Test
+void handlesBlankAndMixedCasePriority() {
+    assertEquals("MEDIUM",
+        TaskPriorityValidator.normalize(" "));
+
+    assertEquals("LOW",
+        TaskPriorityValidator.normalize("LoW"));
+}
 }
