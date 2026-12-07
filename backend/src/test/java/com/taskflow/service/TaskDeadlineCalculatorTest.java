@@ -43,4 +43,15 @@ void detectsUpcomingDeadlines() {
         today, today.plusDays(2), 3));
 }
 
+
+@Test
+void recognizesDeadlineToday() {
+    LocalDate today = LocalDate.of(2026, 12, 7);
+
+    assertEquals(0,
+        TaskDeadlineCalculator.daysRemaining(today, today));
+
+    assertFalse(
+        TaskDeadlineCalculator.isOverdue(today, today, false));
+}
 }
