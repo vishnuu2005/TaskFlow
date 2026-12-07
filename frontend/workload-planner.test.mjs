@@ -35,3 +35,17 @@ test("filters inclusive date ranges", () => {
         m.tasksInRange(tasks, "2026-12-10", "2026-12-01")
     );
 });
+
+test("detects overloaded dates", () => {
+    const tasks = Array.from({length:7}, () => ({
+        dueDate:"2026-12-07",
+        completed:false
+    }));
+
+    assert.deepEqual(m.overloadedDays(tasks, 5), [
+        {date:"2026-12-07", count:7, excess:2}
+    ]);
+
+    assert.deepEqual(m.overloadedDays([], 5), []);
+    assert.throws(() => m.overloadedDays(tasks, 0));
+});
