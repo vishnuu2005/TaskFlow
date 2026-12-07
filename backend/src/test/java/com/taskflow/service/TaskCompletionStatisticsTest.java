@@ -36,4 +36,14 @@ void rejectsInvalidCounts() {
         () -> TaskCompletionStatistics.completionRate(5, 8));
 }
 
+
+@Test
+void summarizesFullyCompletedWorkload() {
+    Map<String, Number> result =
+        TaskCompletionStatistics.summarize(10, 10);
+
+    assertEquals(0, result.get("pending").intValue());
+    assertEquals(100.0,
+        result.get("completionRate").doubleValue(), 0.001);
+}
 }
