@@ -49,3 +49,16 @@ test("detects overloaded dates", () => {
     assert.deepEqual(m.overloadedDays([], 5), []);
     assert.throws(() => m.overloadedDays(tasks, 0));
 });
+
+test("estimates pending task effort", () => {
+    const tasks = [
+        {dueDate:"2026-12-07", priority:"HIGH"},
+        {dueDate:"2026-12-07", estimatedMinutes:30},
+        {dueDate:"2026-12-07", completed:true}
+    ];
+
+    assert.deepEqual(
+        m.estimateDailyEffort(tasks, "2026-12-07"),
+        {tasks:2, minutes:120, hours:2}
+    );
+});

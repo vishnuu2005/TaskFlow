@@ -55,3 +55,33 @@ export function overloadedDays(tasks, limit = 5) {
         }))
         .sort((a,b) => a.date.localeCompare(b.date));
 }
+
+export function estimateDailyEffort(tasks, date) {
+    const defaults = {
+        HIGH: 90,
+        MEDIUM: 60,
+        LOW: 30
+    };
+
+    const pending = tasks.filter(t =>
+        t.dueDate === date &&
+        t.completed !== true &&
+        t.status !== "COMPLETED"
+    );
+
+    const minutes = pending.reduce((total, task) => {
+        const estimate = task.estimatedMinutes;
+
+        return total + (
+            Number.isFinite(estimate) && estimate > 0
+                ? estimate
+                : defaults[task.priority] || 60
+        );
+    }, 0);
+
+    return {
+        tasks: pending.length,
+        minutes,
+        hours: Math.round(minutes / 60 * 100) / 100
+    };
+}
