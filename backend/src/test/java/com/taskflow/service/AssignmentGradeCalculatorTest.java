@@ -41,4 +41,20 @@ void rejectsInvalidMaximum() {
         () -> AssignmentGradeCalculator.percentage(0, 0));
 }
 
+
+@Test
+void validatesGradeThresholds() {
+    assertEquals("A+", AssignmentGradeCalculator.grade(90, 100));
+    assertEquals("A", AssignmentGradeCalculator.grade(80, 100));
+    assertEquals("B", AssignmentGradeCalculator.grade(70, 100));
+    assertEquals("C", AssignmentGradeCalculator.grade(60, 100));
+    assertEquals("D", AssignmentGradeCalculator.grade(40, 100));
+    assertEquals("F", AssignmentGradeCalculator.grade(39, 100));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> AssignmentGradeCalculator.percentage(Double.NaN, 100));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> AssignmentGradeCalculator.percentage(50, Double.POSITIVE_INFINITY));
+}
 }
