@@ -62,3 +62,19 @@ test("estimates pending task effort", () => {
         {tasks:2, minutes:120, hours:2}
     );
 });
+
+test("generates schedule across year boundary", () => {
+    const schedule = m.weeklySchedule([
+        {dueDate:"2027-01-01", priority:"LOW"}
+    ], "2026-12-29");
+
+    assert.equal(schedule.length, 7);
+    assert.equal(schedule[0].date, "2026-12-29");
+    assert.equal(schedule[6].date, "2027-01-04");
+    assert.equal(schedule[3].tasks.length, 1);
+    assert.equal(schedule[3].effort.minutes, 30);
+
+    assert.throws(() =>
+        m.weeklySchedule([], "2026-02-30")
+    );
+});

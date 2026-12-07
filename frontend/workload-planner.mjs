@@ -85,3 +85,27 @@ export function estimateDailyEffort(tasks, date) {
         hours: Math.round(minutes / 60 * 100) / 100
     };
 }
+
+export function weeklySchedule(tasks, startDate) {
+    const start = new Date(startDate + "T00:00:00Z");
+
+    if (!Number.isFinite(start.getTime()) ||
+        start.toISOString().slice(0,10) !== startDate) {
+        throw new Error("Invalid start date");
+    }
+
+    return Array.from({length:7}, (_, index) => {
+        const day = new Date(start);
+
+        day.setUTCDate(day.getUTCDate() + index);
+
+        const date = day.toISOString().slice(0,10);
+
+        return {
+            date,
+            tasks: tasks.filter(t => t.dueDate === date),
+            completion: dailyCompletion(tasks, date),
+            effort: estimateDailyEffort(tasks, date)
+        };
+    });
+}
