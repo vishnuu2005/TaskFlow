@@ -40,4 +40,22 @@ void rejectsInvalidSubtaskCounts() {
         () -> TaskProgressCalculator.progressPercentage(3, 5));
 }
 
+
+@Test
+void validatesProgressBoundaries() {
+    assertEquals(0,
+        TaskProgressCalculator.progressPercentage(10, 0));
+
+    assertEquals(100,
+        TaskProgressCalculator.progressPercentage(10, 10));
+
+    assertEquals("PENDING",
+        TaskProgressCalculator.progressStatus(10, 0));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> TaskProgressCalculator.progressPercentage(-1, 0));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> TaskProgressCalculator.progressPercentage(10, -1));
+}
 }
