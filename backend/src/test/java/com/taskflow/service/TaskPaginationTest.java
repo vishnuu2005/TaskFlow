@@ -41,4 +41,18 @@ void rejectsInvalidPageSize() {
         () -> TaskPagination.paginate(List.of(1), 0, 0));
 }
 
+
+@Test
+void validatesPaginationBoundaries() {
+    assertThrows(IllegalArgumentException.class,
+        () -> TaskPagination.paginate(List.of(1), -1, 10));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> TaskPagination.paginate(List.of(1), 0, 101));
+
+    assertEquals(List.of(1),
+        TaskPagination.paginate(List.of(1), 0, 100));
+
+    assertEquals(1, TaskPagination.totalPages(1, 100));
+}
 }
