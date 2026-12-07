@@ -34,4 +34,10 @@ void rejectsNullTitle() {
         () -> TaskTitleNormalizer.normalize(null));
 }
 
+
+@Test
+void acceptsMaximumLengthTitle() {
+    assertEquals("a".repeat(150),
+        TaskTitleNormalizer.normalize("a".repeat(150)));
+}
 }
