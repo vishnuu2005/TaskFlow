@@ -15,3 +15,15 @@ export function dailyCompletion(tasks, date) {
             : 0
     };
 }
+
+export function tasksInRange(tasks, start, end) {
+    if (!start || !end || start > end) {
+        throw new Error("Invalid date range");
+    }
+
+    return tasks.filter(task =>
+        task.dueDate &&
+        task.dueDate >= start &&
+        task.dueDate <= end
+    );
+}

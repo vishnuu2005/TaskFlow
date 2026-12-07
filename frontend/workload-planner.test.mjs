@@ -16,3 +16,22 @@ test("calculates daily completion", () => {
 
     assert.equal(m.dailyCompletion([], "2026-12-07").rate, 0);
 });
+
+test("filters inclusive date ranges", () => {
+    const tasks = [
+        {id:1, dueDate:"2026-12-07"},
+        {id:2, dueDate:"2026-12-09"},
+        {id:3, dueDate:"2026-12-12"},
+        {id:4}
+    ];
+
+    assert.deepEqual(
+        m.tasksInRange(tasks, "2026-12-07", "2026-12-09")
+            .map(t => t.id),
+        [1,2]
+    );
+
+    assert.throws(() =>
+        m.tasksInRange(tasks, "2026-12-10", "2026-12-01")
+    );
+});
