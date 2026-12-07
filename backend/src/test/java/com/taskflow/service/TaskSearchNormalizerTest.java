@@ -39,4 +39,18 @@ void handlesEmptySearch() {
     assertTrue(TaskSearchNormalizer.matches("", "Task"));
 }
 
+
+@Test
+void validatesMultipleKeywordMatching() {
+    assertTrue(TaskSearchNormalizer.matches(
+        "JAVA python", "Java course", "Python practice"));
+
+    assertFalse(TaskSearchNormalizer.matches(
+        "java python", "Java course"));
+
+    assertEquals(List.of("java", "python"),
+        TaskSearchNormalizer.keywords(" Java JAVA Python "));
+
+    assertTrue(TaskSearchNormalizer.matches(null, "Task"));
+}
 }
