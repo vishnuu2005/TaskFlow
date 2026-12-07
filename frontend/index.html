@@ -7071,5 +7071,139 @@ download(
     }
 })();
 </script>
+<!-- taskflow-action-overdue-tasks -->
+<script>
+(function () {
+    function initialize() {
+        const logoutButton = document.querySelector(
+            'button[onclick="logout()"]'
+        );
+
+        if (!logoutButton) return;
+
+        let toolbar = document.getElementById(
+            "taskflow-quick-actions"
+        );
+
+        if (!toolbar) {
+            toolbar = document.createElement("div");
+            toolbar.id = "taskflow-quick-actions";
+            toolbar.style.cssText =
+                "display:flex;flex-wrap:wrap;gap:8px;padding:10px;";
+
+            logoutButton.parentElement.insertBefore(
+                toolbar, logoutButton
+            );
+        }
+
+        if (document.getElementById(
+            "quick-overdue-tasks"
+        )) return;
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.id = "quick-overdue-tasks";
+        button.textContent = "Overdue Tasks";
+
+        button.style.cssText =
+            "padding:8px 12px;border:1px solid #64748b;" +
+            "border-radius:6px;cursor:pointer;" +
+            "background:#334155;color:white;";
+
+        function isCompleted(task) {
+            return task.completed === true ||
+                String(task.status).toUpperCase() === "COMPLETED";
+        }
+
+        function download(content, filename, type) {
+            const blob = new Blob([content], {type});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+
+            link.href = url;
+            link.download = filename;
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function showResult(title, lines) {
+            const dialog = document.createElement("dialog");
+
+            dialog.style.cssText =
+                "padding:24px;border-radius:12px;" +
+                "max-width:90vw;width:440px;";
+
+            const heading = document.createElement("h2");
+            heading.textContent = title;
+
+            const list = document.createElement("ul");
+
+            (lines.length ? lines : ["No tasks found"])
+                .forEach(line => {
+                    const item = document.createElement("li");
+                    item.textContent = line;
+                    list.appendChild(item);
+                });
+
+            const close = document.createElement("button");
+            close.textContent = "Close";
+            close.onclick = () => dialog.close();
+
+            dialog.addEventListener(
+                "close", () => dialog.remove()
+            );
+
+            dialog.append(heading, list, close);
+            document.body.appendChild(dialog);
+            dialog.showModal();
+        }
+
+        button.addEventListener("click", () => {
+            try {
+                if (typeof allTasks === "undefined" ||
+                    !Array.isArray(allTasks)) {
+                    throw new Error("Tasks are not available.");
+                }
+
+                const now = new Date();
+const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")
+].join("-");
+
+const overdue = allTasks.filter(t =>
+    !isCompleted(t) &&
+    t.dueDate &&
+    t.dueDate < today
+);
+
+showResult(
+    "Overdue Tasks (" + overdue.length + ")",
+    overdue.map(t => t.title + " | " + t.dueDate)
+);
+
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+
+        toolbar.appendChild(button);
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener(
+            "DOMContentLoaded", initialize
+        );
+    } else {
+        initialize();
+    }
+})();
+</script>
 </body>
 </html>
