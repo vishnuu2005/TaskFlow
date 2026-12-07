@@ -1,6 +1,8 @@
 package com.taskflow.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -30,15 +32,25 @@ public record TaskRequest(
 
         LocalDate dueDate,
 
-        @Size(max = 50, message = "Category must not exceed 50 characters")
+        @Size(
+                max = 50,
+                message = "Category must not exceed 50 characters"
+        )
         String category,
 
         String status,
 
-        List<SubTaskDto> subtasks
+        List<@NotNull(message = "Subtask must not be null")
+             @Valid SubTaskDto> subtasks
 
 ) {
-    public TaskRequest(String title, String description, String priority, LocalDate dueDate) {
-        this(title, description, priority, dueDate, "General", "PENDING", null);
+    public TaskRequest(
+            String title,
+            String description,
+            String priority,
+            LocalDate dueDate) {
+
+        this(title, description, priority,
+                dueDate, "General", "PENDING", null);
     }
 }
