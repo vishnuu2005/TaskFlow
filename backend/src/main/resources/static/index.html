@@ -1154,8 +1154,25 @@ let currentClassStudentsCourseId = null;
 let assignmentSubmissionsMap = new Map();
 let announcementsMap = new Map();
 let adminUsersMap = new Map();
+let sessionExpiredHandled = false;
 
 const $ = id => document.getElementById(id);
+
+function reportApiError(err, prefix = '') {
+  if (err?.handled) return;
+  toast(prefix + (err?.message || 'Request failed'), 'error');
+}
+
+function handleSessionExpired(message = 'Your session has expired. Please sign in again.') {
+  if (sessionExpiredHandled) return;
+  const hadSession = Boolean(authToken || currentUser || localStorage.getItem('tf_token'));
+  sessionExpiredHandled = true;
+  logout(false);
+  if (hadSession) {
+    showAuthAlert(message, 'error');
+    toast(message, 'error');
+  }
+}
 
 // API Helper with JWT Authorization
 async function api(method, path, body) {
@@ -1171,7 +1188,22 @@ async function api(method, path, body) {
   if (res.status === 204) return null;
   const json = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(json?.message || json?.error || 'Request failed with status ' + res.status);
+    const isAuthEndpoint = typeof path === 'string' && path.startsWith('/api/auth/');
+    const rawMsg = json?.message || json?.error || 'Request failed with status ' + res.status;
+    if (res.status === 401 && !isAuthEndpoint) {
+      const expiredMsg = 'Your session has expired. Please sign in again.';
+      handleSessionExpired(expiredMsg);
+      const err = new Error(expiredMsg);
+      err.status = 401;
+      err.handled = true;
+      throw err;
+    }
+    const msg = res.status === 403
+      ? (json?.message || json?.error || 'You do not have permission to perform this action.')
+      : rawMsg;
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
   }
   return json;
 }
@@ -1220,6 +1252,7 @@ function showAuthAlert(msg, type = 'error') {
 
 async function handleLogin(e) {
   e.preventDefault();
+  sessionExpiredHandled = false;
   const btn = $('login-btn');
   btn.innerHTML = '<div class="spinner"></div>';
   btn.disabled = true;
@@ -1229,6 +1262,8 @@ async function handleLogin(e) {
       password: $('login-password').value
     });
     authToken = data.token;
+    sessionExpiredHandled = false;
+    $('auth-alert').style.display = 'none';
     localStorage.setItem('tf_token', authToken);
     toast(`Welcome back, ${data.name}! 👋`);
     await loadApp();
@@ -1242,6 +1277,7 @@ async function handleLogin(e) {
 
 async function handleRegister(e) {
   e.preventDefault();
+  sessionExpiredHandled = false;
   const btn = $('register-btn');
   btn.innerHTML = '<div class="spinner"></div>';
   btn.disabled = true;
@@ -1270,10 +1306,42 @@ function logout(showMsg = true) {
   allTasks = [];
   allCourses = [];
   allAssignments = [];
+  allCategories = [];
+  tempSubtasks = [];
+  confirmCallback = null;
+  pendingSubmissionsMap = new Map();
+  classStudentsMap = new Map();
+  currentClassStudentsCourseId = null;
+  assignmentSubmissionsMap = new Map();
+  announcementsMap = new Map();
+  adminUsersMap = new Map();
   localStorage.removeItem('tf_token');
+
+  document.querySelectorAll('.modal-overlay').forEach(m => {
+    m.style.display = 'none';
+  });
+  document.querySelectorAll('dialog[open]').forEach(d => {
+    if (typeof d.close === 'function') d.close();
+  });
+
+  const notifDropdown = $('notif-dropdown');
+  if (notifDropdown) notifDropdown.style.display = 'none';
+  const notifCount = $('notif-count');
+  if (notifCount) {
+    notifCount.textContent = '0';
+    notifCount.style.display = 'none';
+  }
+  const notifList = $('notif-list');
+  if (notifList) {
+    notifList.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:0.8rem">No notifications</div>';
+  }
+
   $('app-screen').style.display = 'none';
   $('auth-screen').style.display = 'flex';
-  if (showMsg) toast('Signed out successfully', 'info');
+  if (showMsg) {
+    sessionExpiredHandled = false;
+    toast('Signed out successfully', 'info');
+  }
 }
 
 // ── Application Initialization ────────────────────────────────────────────────
@@ -1297,6 +1365,9 @@ async function loadApp() {
     // Load initial categories & notifications
     await Promise.all([loadCategories(), loadNotifications()]);
 
+    // Guard against concurrent 401 session expiration during startup fetches
+    if (!authToken || !currentUser) return;
+
     // Show app, hide auth
     $('auth-screen').style.display = 'none';
     $('app-screen').style.display = 'block';
@@ -1305,7 +1376,9 @@ async function loadApp() {
     navigateToDashboard();
   } catch (err) {
     console.error('Failed to load user profile:', err);
-    logout(false);
+    if (!err?.handled) {
+      logout(false);
+    }
   }
 }
 
@@ -1362,7 +1435,30 @@ function buildSidebarNav() {
   });
 }
 
+function canAccessView(viewId) {
+  if (!currentUser) return false;
+  const role = currentUser.role;
+  if (viewId === 'admin-dashboard' || viewId === 'users' || viewId === 'categories') {
+    return role === 'ADMIN';
+  }
+  if (viewId === 'teacher-dashboard') {
+    return role === 'TEACHER' || role === 'ADMIN';
+  }
+  return true;
+}
+
 function navigateTo(viewId) {
+  if (!canAccessView(viewId)) {
+    toast('You do not have permission to view that page.', 'error');
+    if (currentUser) {
+      const fallback = currentUser.role === 'ADMIN'
+        ? 'admin-dashboard'
+        : (currentUser.role === 'TEACHER' ? 'teacher-dashboard' : 'student-dashboard');
+      if (viewId !== fallback) navigateTo(fallback);
+    }
+    return;
+  }
+
   currentView = viewId;
   document.querySelectorAll('.view-container').forEach(v => v.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -1433,13 +1529,14 @@ async function markAllNotificationsRead() {
     document.querySelectorAll('.notif-item').forEach(el => el.classList.remove('unread'));
     toast('All notifications marked as read', 'info');
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
 async function readAndOpenNotification(n) {
   if (!n.isRead) {
     await api('PATCH', `/api/notifications/${n.id}/read`).catch(() => {});
+    if (!authToken) return;
     loadNotifications();
   }
   $('notif-dropdown').style.display = 'none';
@@ -1494,7 +1591,7 @@ async function loadAdminDashboard() {
       `;
     });
   } catch (err) {
-    toast('Error loading admin dashboard: ' + err.message, 'error');
+    reportApiError(err, 'Error loading admin dashboard: ');
   }
 }
 
@@ -1551,7 +1648,7 @@ async function loadTeacherDashboard() {
       `;
     });
   } catch (err) {
-    toast('Error loading teacher dashboard: ' + err.message, 'error');
+    reportApiError(err, 'Error loading teacher dashboard: ');
   }
 }
 
@@ -1629,7 +1726,7 @@ async function loadStudentDashboard() {
       });
     }
   } catch (err) {
-    toast('Error loading student dashboard: ' + err.message, 'error');
+    reportApiError(err, 'Error loading student dashboard: ');
   }
 }
 
@@ -1728,7 +1825,7 @@ async function handleSaveCategory(e) {
     closeModal('category-modal');
     loadCategoriesView();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -1739,7 +1836,7 @@ function confirmDeleteCategory(id, name) {
       toast('Category deleted', 'info');
       loadCategoriesView();
     } catch (err) {
-      toast(err.message, 'error');
+      reportApiError(err);
     }
   });
 }
@@ -1750,7 +1847,7 @@ async function loadTasks() {
     allTasks = await api('GET', '/api/tasks');
     filterAndRenderTasks();
   } catch (err) {
-    toast('Error loading tasks: ' + err.message, 'error');
+    reportApiError(err, 'Error loading tasks: ');
   }
 }
 
@@ -1924,7 +2021,7 @@ async function handleSaveTask(e) {
     closeModal('task-modal');
     filterAndRenderTasks();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -1935,7 +2032,7 @@ async function toggleTask(id) {
     filterAndRenderTasks();
     toast(updated.completed ? 'Task completed! 🎉' : 'Task reopened 🔄', 'info');
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -1945,7 +2042,7 @@ async function toggleSubTask(taskId, subTaskId) {
     allTasks = allTasks.map(t => t.id === updated.id ? updated : t);
     filterAndRenderTasks();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -1957,7 +2054,7 @@ function confirmDeleteTask(id, title) {
       filterAndRenderTasks();
       toast('Task deleted 🗑️', 'info');
     } catch (err) {
-      toast(err.message, 'error');
+      reportApiError(err);
     }
   });
 }
@@ -1974,7 +2071,7 @@ async function loadCourses() {
     }
     filterAndRenderCourses();
   } catch (err) {
-    toast('Error loading courses: ' + err.message, 'error');
+    reportApiError(err, 'Error loading courses: ');
   }
 }
 
@@ -2110,7 +2207,7 @@ async function handleSaveCourse(e) {
     closeModal('course-modal');
     loadCourses();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -2121,7 +2218,7 @@ function confirmDeleteCourse(id, name) {
       toast('Course deleted', 'info');
       loadCourses();
     } catch (err) {
-      toast(err.message, 'error');
+      reportApiError(err);
     }
   });
 }
@@ -2142,7 +2239,7 @@ async function handleEnrollStudent(e) {
     closeModal('enroll-modal');
     loadCourses();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -2152,7 +2249,7 @@ async function selfEnrollInCourse(courseId) {
     toast('Enrolled in class! 🎓');
     loadCourses();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -2163,7 +2260,7 @@ function confirmUnenrollSelf(courseId, name) {
       toast('Unenrolled from class', 'info');
       loadCourses();
     } catch (err) {
-      toast(err.message, 'error');
+      reportApiError(err);
     }
   });
 }
@@ -2210,7 +2307,7 @@ async function unenrollStudentFromClass(courseId, studentId, studentName) {
       closeModal('class-students-modal');
       loadCourses();
     } catch (err) {
-      toast(err.message, 'error');
+      reportApiError(err);
     }
   });
 }
@@ -2246,7 +2343,7 @@ async function loadAssignments() {
 
     renderAssignmentsList();
   } catch (err) {
-    toast('Error loading assignments: ' + err.message, 'error');
+    reportApiError(err, 'Error loading assignments: ');
   }
 }
 
@@ -2403,7 +2500,7 @@ async function handleSaveAssignment(e) {
     closeModal('assignment-modal');
     loadAssignments();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -2414,7 +2511,7 @@ function confirmDeleteAssignment(id, title) {
       toast('Assignment deleted', 'info');
       loadAssignments();
     } catch (err) {
-      toast(err.message, 'error');
+      reportApiError(err);
     }
   });
 }
@@ -2440,7 +2537,7 @@ async function handleSubmitAssignment(e) {
     closeModal('submit-modal');
     loadAssignments();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -2521,7 +2618,7 @@ async function handleGradeSubmission(e) {
     loadAssignments();
     if (currentView === 'teacher-dashboard') loadTeacherDashboard();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -2567,7 +2664,7 @@ async function loadCalendar() {
       `;
     });
   } catch (err) {
-    toast('Error loading calendar: ' + err.message, 'error');
+    reportApiError(err, 'Error loading calendar: ');
   }
 }
 
@@ -2617,29 +2714,33 @@ async function loadAnnouncements() {
       `;
     });
   } catch (err) {
-    toast('Error loading announcements: ' + err.message, 'error');
+    reportApiError(err, 'Error loading announcements: ');
   }
 }
 
 async function openAddAnnouncementModal() {
-  $('ann-title-input').value = '';
-  $('ann-content-input').value = '';
-  $('ann-priority-select').value = 'NORMAL';
+  try {
+    $('ann-title-input').value = '';
+    $('ann-content-input').value = '';
+    $('ann-priority-select').value = 'NORMAL';
 
-  const sel = $('ann-target-select');
-  sel.innerHTML = '';
+    const sel = $('ann-target-select');
+    sel.innerHTML = '';
 
-  if (currentUser.role === 'ADMIN') {
-    sel.innerHTML += '<option value="">🌐 Platform-Wide (All Users)</option>';
+    if (currentUser?.role === 'ADMIN') {
+      sel.innerHTML += '<option value="">🌐 Platform-Wide (All Users)</option>';
+    }
+
+    // Load courses for target
+    const courses = await api('GET', '/api/courses');
+    courses.forEach(c => {
+      sel.innerHTML += `<option value="${c.id}">🏫 ${esc(c.code)} - ${esc(c.name)}</option>`;
+    });
+
+    openModal('announcement-modal');
+  } catch (err) {
+    reportApiError(err, 'Unable to load classes: ');
   }
-
-  // Load courses for target
-  const courses = await api('GET', '/api/courses');
-  courses.forEach(c => {
-    sel.innerHTML += `<option value="${c.id}">🏫 ${esc(c.code)} - ${esc(c.name)}</option>`;
-  });
-
-  openModal('announcement-modal');
 }
 
 async function handleSaveAnnouncement(e) {
@@ -2658,7 +2759,7 @@ async function handleSaveAnnouncement(e) {
     closeModal('announcement-modal');
     loadAnnouncements();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -2669,7 +2770,7 @@ function confirmDeleteAnnouncement(id, title) {
       toast('Announcement deleted', 'info');
       loadAnnouncements();
     } catch (err) {
-      toast(err.message, 'error');
+      reportApiError(err);
     }
   });
 }
@@ -2722,7 +2823,7 @@ async function loadAdminUsers() {
       `;
     });
   } catch (err) {
-    toast('Error loading users: ' + err.message, 'error');
+    reportApiError(err, 'Error loading users: ');
   }
 }
 
@@ -2731,8 +2832,8 @@ async function changeUserRole(userId, newRole) {
     await api('PATCH', `/api/admin/users/${userId}/role`, { role: newRole });
     toast(`User role updated to ${newRole}! 👑`);
   } catch (err) {
-    toast(err.message, 'error');
-    loadAdminUsers();
+    reportApiError(err);
+    if (authToken) loadAdminUsers();
   }
 }
 
@@ -2744,7 +2845,7 @@ function toggleUserStatus(userId, newActive, name) {
       toast(`User ${action}d successfully`, 'info');
       loadAdminUsers();
     } catch (err) {
-      toast(err.message, 'error');
+      reportApiError(err);
     }
   });
 }
@@ -2774,7 +2875,7 @@ async function handleSaveUser(e) {
     closeModal('edit-user-modal');
     loadAdminUsers();
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -2812,7 +2913,7 @@ async function handleSaveProfile(e) {
     toast('Profile updated successfully! ✅');
     closeModal('profile-modal');
   } catch (err) {
-    toast(err.message, 'error');
+    reportApiError(err);
   }
 }
 
@@ -5378,9 +5479,15 @@ document.addEventListener('click', e => {
 
             if (dialog.open) {
 
+                const suffix = (
+                    error?.status === 401 ||
+                    error?.status === 403
+                )
+                    ? ""
+                    : " Check your task list before retrying.";
+
                 showStatus(
-                    error.message +
-                    " Check your task list before retrying.",
+                    error.message + suffix,
                     "error"
                 );
             }

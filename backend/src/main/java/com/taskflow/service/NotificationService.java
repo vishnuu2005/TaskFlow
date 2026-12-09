@@ -5,10 +5,9 @@ import com.taskflow.entity.Notification;
 import com.taskflow.entity.User;
 import com.taskflow.repository.NotificationRepository;
 import com.taskflow.repository.UserRepository;
+import com.taskflow.security.SecurityUtils;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -88,11 +87,8 @@ public class NotificationService {
     }
 
     private User getCurrentUser() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return userRepository.findByEmail(auth.getName())
+        String email = SecurityUtils.requireAuthenticatedEmail();
+        return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 }

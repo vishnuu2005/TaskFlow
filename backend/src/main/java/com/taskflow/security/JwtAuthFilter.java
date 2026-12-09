@@ -23,6 +23,8 @@ import java.util.List;
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    public static final String AUTH_ERROR_ATTRIBUTE = "taskflow.auth.error";
+
     private final JwtService jwtService;
     private final UserRepository userRepository;
 
@@ -41,57 +43,65 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         // No Bearer token — skip JWT processing
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            if (authHeader != null && !authHeader.isBlank()) {
+                request.setAttribute(AUTH_ERROR_ATTRIBUTE, "Invalid or expired authentication token");
+            }
             filterChain.doFilter(request, response);
             return;
         }
 
-        final String token = authHeader.substring(7);
+        final String token = authHeader.substring(7).trim();
 
-        // Invalid token — skip
-        if (!jwtService.isTokenValid(token)) {
+        // Missing or invalid/expired token — clear context and record generic auth error
+        if (token.isEmpty() || !jwtService.isTokenValid(token)) {
+            SecurityContextHolder.clearContext();
+            request.setAttribute(AUTH_ERROR_ATTRIBUTE, "Invalid or expired authentication token");
             filterChain.doFilter(request, response);
             return;
         }
 
         final String email = jwtService.extractEmail(token);
 
-        // Already authenticated — skip
-        if (email == null || SecurityContextHolder.getContext().getAuthentication() != null) {
+        // Already authenticated or missing subject — skip
+        if (email == null || email.isBlank() || SecurityContextHolder.getContext().getAuthentication() != null) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // Load user from DB
-        userRepository.findByEmail(email).ifPresent(user -> {
-            if (!user.isActive()) {
-                return; // Deactivated account
-            }
+        // Load user from DB; deactivated or nonexistent users remain unauthenticated (401)
+        var userOpt = userRepository.findByEmail(email);
+        if (userOpt.isEmpty() || !userOpt.get().isActive()) {
+            SecurityContextHolder.clearContext();
+            request.setAttribute(AUTH_ERROR_ATTRIBUTE, "Invalid or expired authentication token");
+            filterChain.doFilter(request, response);
+            return;
+        }
 
-            String roleName = user.getRole() != null ? user.getRole().name() : "STUDENT";
-            List<SimpleGrantedAuthority> authorities = List.of(
-                    new SimpleGrantedAuthority("ROLE_" + roleName)
-            );
+        var user = userOpt.get();
+        String roleName = user.getRole() != null ? user.getRole().name() : "STUDENT";
+        List<SimpleGrantedAuthority> authorities = List.of(
+                new SimpleGrantedAuthority("ROLE_" + roleName)
+        );
 
-            // Build Spring Security principal from entity
-            UserDetails userDetails = org.springframework.security.core.userdetails.User
-                    .withUsername(user.getEmail())
-                    .password(user.getPassword())
-                    .authorities(authorities)
-                    .build();
+        // Build Spring Security principal from entity
+        UserDetails userDetails = org.springframework.security.core.userdetails.User
+                .withUsername(user.getEmail())
+                .password(user.getPassword())
+                .authorities(authorities)
+                .build();
 
-            UsernamePasswordAuthenticationToken authToken =
-                    new UsernamePasswordAuthenticationToken(
-                            userDetails,
-                            null,
-                            userDetails.getAuthorities()
-                    );
+        UsernamePasswordAuthenticationToken authToken =
+                new UsernamePasswordAuthenticationToken(
+                        userDetails,
+                        null,
+                        userDetails.getAuthorities()
+                );
 
-            authToken.setDetails(
-                    new WebAuthenticationDetailsSource().buildDetails(request)
-            );
+        authToken.setDetails(
+                new WebAuthenticationDetailsSource().buildDetails(request)
+        );
 
-            SecurityContextHolder.getContext().setAuthentication(authToken);
-        });
+        SecurityContextHolder.getContext().setAuthentication(authToken);
 
         filterChain.doFilter(request, response);
     }
