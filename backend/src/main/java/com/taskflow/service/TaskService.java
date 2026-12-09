@@ -8,6 +8,7 @@ import com.taskflow.entity.Task;
 import com.taskflow.entity.User;
 import com.taskflow.repository.TaskRepository;
 import com.taskflow.repository.UserRepository;
+import com.taskflow.security.SecurityUtils;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -265,11 +266,7 @@ public class TaskService {
                 SecurityContextHolder.getContext()
                         .getAuthentication();
 
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || "anonymousUser".equals(
-                        authentication.getPrincipal())) {
-
+        if (!SecurityUtils.isAuthenticated(authentication)) {
             throw new AuthenticationCredentialsNotFoundException(
                     "Authentication is required"
             );
