@@ -1148,6 +1148,12 @@ let allAssignments  = [];
 let allCategories   = [];
 let tempSubtasks    = [];
 let confirmCallback = null;
+let pendingSubmissionsMap = new Map();
+let classStudentsMap = new Map();
+let currentClassStudentsCourseId = null;
+let assignmentSubmissionsMap = new Map();
+let announcementsMap = new Map();
+let adminUsersMap = new Map();
 
 const $ = id => document.getElementById(id);
 
@@ -1175,7 +1181,11 @@ function toast(msg, type = 'success') {
   const icons = { success: '✅', error: '❌', info: 'ℹ️' };
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
-  el.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${msg}</span>`;
+  const iconSpan = document.createElement('span');
+  iconSpan.textContent = icons[type] || 'ℹ️';
+  const msgSpan = document.createElement('span');
+  msgSpan.textContent = msg == null ? '' : String(msg);
+  el.replaceChildren(iconSpan, msgSpan);
   $('toast-container').appendChild(el);
   setTimeout(() => {
     el.style.animation = 'toast-out 0.35s ease forwards';
@@ -1201,7 +1211,10 @@ function quickFill(email, pass) {
 function showAuthAlert(msg, type = 'error') {
   const el = $('auth-alert');
   el.className = `alert alert-${type}`;
-  el.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span> ${msg}`;
+  const iconSpan = document.createElement('span');
+  iconSpan.textContent = type === 'error' ? '⚠️' : '✅';
+  const textNode = document.createTextNode(' ' + (msg == null ? '' : String(msg)));
+  el.replaceChildren(iconSpan, textNode);
   el.style.display = 'flex';
 }
 
@@ -1518,6 +1531,7 @@ async function loadTeacherDashboard() {
     const tbody = $('teacher-pending-submissions');
     tbody.innerHTML = '';
     const pendingList = data.pendingList || [];
+    pendingSubmissionsMap = new Map(pendingList.map(s => [Number(s.id), s]));
     if (pendingList.length === 0) {
       tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text-muted)">All caught up! No submissions awaiting review. 🎉</td></tr>';
       return;
@@ -1529,7 +1543,7 @@ async function loadTeacherDashboard() {
           <td>${esc(s.studentName)} <span style="font-size:0.75rem;color:var(--text-muted)">(${esc(s.studentEmail)})</span></td>
           <td>${formatDate(s.submittedAt)}</td>
           <td>
-            <button class="btn btn-primary btn-sm" onclick="openGradeModal(${s.assignmentId}, ${s.id}, '${esc(s.studentName)}', ${s.assignmentPoints})">
+            <button class="btn btn-primary btn-sm" data-action="grade-pending" data-id="${s.id}">
               Grade Now
             </button>
           </td>
@@ -1585,7 +1599,7 @@ async function loadStudentDashboard() {
               <span style="font-size:1.2rem">${item.type === 'ASSIGNMENT' ? '📝' : '📋'}</span>
               <div>
                 <div style="font-weight:600;color:var(--text-primary)">${esc(item.title)}</div>
-                <div style="font-size:0.75rem;color:var(--text-muted)">${item.courseCode ? item.courseCode + ' · ' : ''}Due: ${formatDate(item.dueDate)}</div>
+                <div style="font-size:0.75rem;color:var(--text-muted)">${item.courseCode ? esc(item.courseCode) + ' · ' : ''}Due: ${formatDate(item.dueDate)}</div>
               </div>
             </div>
             <span class="badge badge-${(item.priority || 'medium').toLowerCase()}">${esc(item.priority || 'MEDIUM')}</span>
@@ -1660,16 +1674,17 @@ async function loadCategoriesView() {
     return;
   }
   allCategories.forEach(c => {
+    const badgeColor = safeColor(c.color);
     grid.innerHTML += `
       <div class="item-card">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-          <span style="width:14px;height:14px;border-radius:50%;background:${c.color || '#8b5cf6'}"></span>
+          <span style="width:14px;height:14px;border-radius:50%;background:${badgeColor}"></span>
           <span class="item-title" style="margin-bottom:0">${esc(c.name)}</span>
         </div>
         <p class="item-desc">${esc(c.description || 'No description provided.')}</p>
         <div class="item-footer">
-          <button class="btn btn-ghost btn-sm" onclick="openEditCategoryModal(${c.id}, '${esc(c.name)}', '${esc(c.description||'')}', '${c.color}')">✏️ Edit</button>
-          <button class="btn btn-danger btn-sm" onclick="confirmDeleteCategory(${c.id}, '${esc(c.name)}')">🗑️ Delete</button>
+          <button class="btn btn-ghost btn-sm" data-action="edit-category" data-id="${c.id}">✏️ Edit</button>
+          <button class="btn btn-danger btn-sm" data-action="delete-category" data-id="${c.id}">🗑️ Delete</button>
         </div>
       </div>
     `;
@@ -1822,7 +1837,7 @@ function filterAndRenderTasks() {
       </div>
       <div class="task-actions">
         <button class="btn btn-ghost btn-icon btn-sm" onclick="openEditTaskModal(${t.id})" title="Edit">✏️</button>
-        <button class="btn btn-danger btn-icon btn-sm" onclick="confirmDeleteTask(${t.id}, '${esc(t.title)}')" title="Delete">🗑️</button>
+        <button class="btn btn-danger btn-icon btn-sm" data-action="delete-task" data-id="${t.id}" title="Delete">🗑️</button>
       </div>
     `;
     list.appendChild(card);
@@ -1980,17 +1995,17 @@ function filterAndRenderCourses() {
     let actionButtons = '';
     if (currentUser.role === 'TEACHER' && c.teacherId === currentUser.id) {
       actionButtons = `
-        <button class="btn btn-ghost btn-sm" onclick="openClassStudentsModal(${c.id}, '${esc(c.name)}')">👥 Students (${c.studentCount})</button>
+        <button class="btn btn-ghost btn-sm" data-action="class-students" data-id="${c.id}">👥 Students (${c.studentCount})</button>
         <button class="btn btn-ghost btn-sm" onclick="openEnrollStudentModal(${c.id})">+ Enroll</button>
         <button class="btn btn-ghost btn-sm" onclick="openEditCourseModal(${c.id})">✏️ Edit</button>
-        <button class="btn btn-danger btn-sm" onclick="confirmDeleteCourse(${c.id}, '${esc(c.name)}')">🗑️</button>
+        <button class="btn btn-danger btn-sm" data-action="delete-course" data-id="${c.id}">🗑️</button>
       `;
     } else if (currentUser.role === 'ADMIN') {
       actionButtons = `
-        <button class="btn btn-ghost btn-sm" onclick="openClassStudentsModal(${c.id}, '${esc(c.name)}')">👥 Students (${c.studentCount})</button>
+        <button class="btn btn-ghost btn-sm" data-action="class-students" data-id="${c.id}">👥 Students (${c.studentCount})</button>
         <button class="btn btn-ghost btn-sm" onclick="openEnrollStudentModal(${c.id})">+ Enroll</button>
         <button class="btn btn-ghost btn-sm" onclick="openEditCourseModal(${c.id})">✏️ Edit</button>
-        <button class="btn btn-danger btn-sm" onclick="confirmDeleteCourse(${c.id}, '${esc(c.name)}')">🗑️</button>
+        <button class="btn btn-danger btn-sm" data-action="delete-course" data-id="${c.id}">🗑️</button>
       `;
     } else {
       // Student view
@@ -1998,7 +2013,7 @@ function filterAndRenderCourses() {
         actionButtons = `
           <span class="badge badge-low">✓ Enrolled</span>
           <button class="btn btn-ghost btn-sm" onclick="viewCourseAssignments(${c.id})">Assignments (${c.assignmentCount}) →</button>
-          <button class="btn btn-danger btn-sm" onclick="confirmUnenrollSelf(${c.id}, '${esc(c.name)}')">Leave</button>
+          <button class="btn btn-danger btn-sm" data-action="unenroll-self" data-id="${c.id}">Leave</button>
         `;
       } else {
         actionButtons = `
@@ -2154,6 +2169,8 @@ function confirmUnenrollSelf(courseId, name) {
 }
 
 async function openClassStudentsModal(courseId, courseName) {
+  currentClassStudentsCourseId = courseId;
+  classStudentsMap = new Map();
   $('class-students-title').textContent = `👥 Students in ${courseName}`;
   const tbody = $('class-students-table-body');
   tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px"><div class="spinner" style="margin:0 auto"></div></td></tr>';
@@ -2161,6 +2178,7 @@ async function openClassStudentsModal(courseId, courseName) {
 
   try {
     const list = await api('GET', `/api/courses/${courseId}/students`);
+    classStudentsMap = new Map(list.map(s => [Number(s.studentId), s]));
     tbody.innerHTML = '';
     if (list.length === 0) {
       tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-muted)">No students enrolled yet.</td></tr>';
@@ -2174,7 +2192,7 @@ async function openClassStudentsModal(courseId, courseName) {
           <td>${s.completedAssignments}/${s.totalAssignments}</td>
           <td>${s.averageGrade != null ? s.averageGrade + '%' : 'N/A'}</td>
           <td>
-            <button class="btn btn-danger btn-sm" onclick="unenrollStudentFromClass(${courseId}, ${s.studentId}, '${esc(s.studentName)}')">Unenroll</button>
+            <button class="btn btn-danger btn-sm" data-action="unenroll-student" data-id="${s.studentId}">Unenroll</button>
           </td>
         </tr>
       `;
@@ -2265,32 +2283,39 @@ function renderAssignmentsList() {
             </div>
             ${a.myFeedback ? `<div style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px;font-style:italic">"${esc(a.myFeedback)}"</div>` : ''}
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="openSubmitModal(${a.id}, '${esc(a.title)}', '${esc(a.mySubmissionNotes||'')}')">Resubmit Work</button>
+          <button class="btn btn-ghost btn-sm" data-action="submit-assignment" data-id="${a.id}">Resubmit Work</button>
         `;
       } else if (a.submissionStatus === 'SUBMITTED') {
         actionArea = `
           <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
             <span class="badge badge-submitted">✓ Submitted</span>
-            <button class="btn btn-ghost btn-sm" onclick="openSubmitModal(${a.id}, '${esc(a.title)}', '${esc(a.mySubmissionNotes||'')}')">Update Submission</button>
+            <button class="btn btn-ghost btn-sm" data-action="submit-assignment" data-id="${a.id}">Update Submission</button>
           </div>
         `;
       } else {
         actionArea = `
-          <button class="btn btn-primary btn-sm" onclick="openSubmitModal(${a.id}, '${esc(a.title)}')">📤 Submit Work</button>
+          <button class="btn btn-primary btn-sm" data-action="submit-assignment" data-id="${a.id}">📤 Submit Work</button>
         `;
       }
     } else {
       // TEACHER or ADMIN
       actionArea = `
         <div style="display:flex;align-items:center;gap:6px">
-          <button class="btn btn-primary btn-sm" onclick="openViewSubmissionsModal(${a.id}, '${esc(a.title)}', ${a.points})">
+          <button class="btn btn-primary btn-sm" data-action="view-submissions" data-id="${a.id}">
             📥 Submissions (${a.gradedSubmissions || 0}/${a.totalSubmissions || 0})
           </button>
           <button class="btn btn-ghost btn-sm btn-icon" onclick="openEditAssignmentModal(${a.id})" title="Edit">✏️</button>
-          <button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteAssignment(${a.id}, '${esc(a.title)}')" title="Delete">🗑️</button>
+          <button class="btn btn-danger btn-sm btn-icon" data-action="delete-assignment" data-id="${a.id}" title="Delete">🗑️</button>
         </div>
       `;
     }
+
+    const safeAttachUrl = safeUrl(a.attachmentUrl);
+    const attachmentHtml = a.attachmentUrl
+      ? (safeAttachUrl
+          ? `<div style="margin-bottom:12px"><a href="${esc(safeAttachUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="font-size:0.75rem">📎 View Attachment Link</a></div>`
+          : `<div style="margin-bottom:12px;font-size:0.75rem;color:var(--text-muted)">📎 ${esc(a.attachmentUrl)}</div>`)
+      : '';
 
     grid.innerHTML += `
       <div class="item-card">
@@ -2305,7 +2330,7 @@ function renderAssignmentsList() {
             <span>📅 Due: ${a.dueDate ? formatDate(a.dueDate) : 'No due date'}</span>
             <span>🎯 ${a.points} points</span>
           </div>
-          ${a.attachmentUrl ? `<div style="margin-bottom:12px"><a href="${esc(a.attachmentUrl)}" target="_blank" class="btn btn-ghost btn-sm" style="font-size:0.75rem">📎 View Attachment Link</a></div>` : ''}
+          ${attachmentHtml}
         </div>
         <div class="item-footer">
           ${actionArea}
@@ -2420,6 +2445,7 @@ async function handleSubmitAssignment(e) {
 }
 
 async function openViewSubmissionsModal(assignmentId, title, points) {
+  assignmentSubmissionsMap = new Map();
   $('view-submissions-title').textContent = `📥 Submissions: ${title} (${points} pts)`;
   const tbody = $('view-submissions-table-body');
   tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px"><div class="spinner" style="margin:0 auto"></div></td></tr>';
@@ -2427,12 +2453,19 @@ async function openViewSubmissionsModal(assignmentId, title, points) {
 
   try {
     const list = await api('GET', `/api/assignments/${assignmentId}/submissions`);
+    assignmentSubmissionsMap = new Map(list.map(s => [Number(s.id), s]));
     tbody.innerHTML = '';
     if (list.length === 0) {
       tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-muted)">No student submissions yet.</td></tr>';
       return;
     }
     list.forEach(s => {
+      const safeAttachUrl = safeUrl(s.attachmentUrl);
+      const attachmentHtml = s.attachmentUrl
+        ? (safeAttachUrl
+            ? `<a href="${esc(safeAttachUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:0.75rem;color:var(--purple-light)">📎 Link</a>`
+            : `<span style="font-size:0.75rem;color:var(--text-muted)">📎 ${esc(s.attachmentUrl)}</span>`)
+        : '';
       tbody.innerHTML += `
         <tr>
           <td style="font-weight:600;color:var(--text-primary)">
@@ -2441,7 +2474,7 @@ async function openViewSubmissionsModal(assignmentId, title, points) {
           </td>
           <td style="max-width:240px">
             <div style="font-size:0.8rem;line-height:1.4">${esc(s.submissionNotes || 'No notes')}</div>
-            ${s.attachmentUrl ? `<a href="${esc(s.attachmentUrl)}" target="_blank" style="font-size:0.75rem;color:var(--purple-light)">📎 Link</a>` : ''}
+            ${attachmentHtml}
           </td>
           <td>${formatDate(s.submittedAt)}</td>
           <td>
@@ -2451,7 +2484,7 @@ async function openViewSubmissionsModal(assignmentId, title, points) {
             ${s.feedback ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;font-style:italic">"${esc(s.feedback)}"</div>` : ''}
           </td>
           <td>
-            <button class="btn btn-primary btn-sm" onclick="openGradeModal(${s.assignmentId}, ${s.id}, '${esc(s.studentName)}', ${s.assignmentPoints}, ${s.grade || ''}, '${esc(s.feedback || '')}')">
+            <button class="btn btn-primary btn-sm" data-action="grade-submission" data-id="${s.id}">
               ${s.status === 'GRADED' ? 'Edit Grade' : 'Grade'}
             </button>
           </td>
@@ -2551,6 +2584,7 @@ async function loadAnnouncements() {
 
     const list = $('announcements-list');
     list.innerHTML = '';
+    announcementsMap = new Map(announcements.map(a => [Number(a.id), a]));
     if (announcements.length === 0) {
       list.innerHTML = '<div class="empty-state"><div class="empty-icon">📢</div><h3>No announcements yet</h3></div>';
       return;
@@ -2563,7 +2597,7 @@ async function loadAnnouncements() {
 
       let deleteBtn = '';
       if (currentUser.role === 'ADMIN' || (currentUser.role === 'TEACHER' && a.authorId === currentUser.id)) {
-        deleteBtn = `<button class="btn btn-danger btn-sm" onclick="confirmDeleteAnnouncement(${a.id}, '${esc(a.title)}')">Delete</button>`;
+        deleteBtn = `<button class="btn btn-danger btn-sm" data-action="delete-announcement" data-id="${a.id}">Delete</button>`;
       }
 
       list.innerHTML += `
@@ -2653,6 +2687,7 @@ async function loadAdminUsers() {
     const users = await api('GET', url);
     const tbody = $('admin-users-table');
     tbody.innerHTML = '';
+    adminUsersMap = new Map(users.map(u => [Number(u.id), u]));
     if (users.length === 0) {
       tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted)">No users match the search criteria.</td></tr>';
       return;
@@ -2677,8 +2712,8 @@ async function loadAdminUsers() {
           <td>${formatDate(u.createdAt)}</td>
           <td>
             <div style="display:flex;gap:6px">
-              <button class="btn btn-ghost btn-sm" onclick="openEditUserModal(${u.id}, '${esc(u.name)}', '${esc(u.email)}', '${u.role}', ${u.active})">Edit</button>
-              <button class="btn ${u.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleUserStatus(${u.id}, ${!u.active}, '${esc(u.name)}')">
+              <button class="btn btn-ghost btn-sm" data-action="edit-user" data-id="${u.id}">Edit</button>
+              <button class="btn ${u.active ? 'btn-danger' : 'btn-success'} btn-sm" data-action="toggle-user-status" data-id="${u.id}">
                 ${u.active ? 'Deactivate' : 'Activate'}
               </button>
             </div>
@@ -2824,6 +2859,103 @@ function esc(str) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+
+function safeColor(color) {
+  if (typeof color !== 'string') return '#8b5cf6';
+  const trimmed = color.trim();
+  return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)
+    ? trimmed
+    : '#8b5cf6';
+}
+
+function safeUrl(url) {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+(function setupDelegatedActions() {
+  const bind = (containerId, handler) => {
+    const container = $(containerId);
+    if (!container) return;
+    container.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn || !container.contains(btn)) return;
+      handler(btn.dataset.action, btn.dataset.id);
+    });
+  };
+
+  bind('teacher-pending-submissions', (action, id) => {
+    if (action !== 'grade-pending') return;
+    const s = pendingSubmissionsMap.get(Number(id));
+    if (s) openGradeModal(s.assignmentId, s.id, s.studentName, s.assignmentPoints);
+  });
+
+  bind('categories-grid', (action, id) => {
+    const c = allCategories.find(x => String(x.id) === String(id));
+    if (!c) return;
+    if (action === 'edit-category') {
+      openEditCategoryModal(c.id, c.name, c.description || '', safeColor(c.color));
+    } else if (action === 'delete-category') {
+      confirmDeleteCategory(c.id, c.name);
+    }
+  });
+
+  bind('tasks-list', (action, id) => {
+    if (action !== 'delete-task') return;
+    const t = allTasks.find(x => String(x.id) === String(id));
+    if (t) confirmDeleteTask(t.id, t.title);
+  });
+
+  bind('courses-cards-grid', (action, id) => {
+    const c = allCourses.find(x => String(x.id) === String(id));
+    if (!c) return;
+    if (action === 'class-students') openClassStudentsModal(c.id, c.name);
+    else if (action === 'delete-course') confirmDeleteCourse(c.id, c.name);
+    else if (action === 'unenroll-self') confirmUnenrollSelf(c.id, c.name);
+  });
+
+  bind('class-students-table-body', (action, id) => {
+    if (action !== 'unenroll-student') return;
+    const s = classStudentsMap.get(Number(id));
+    if (s && currentClassStudentsCourseId != null) {
+      unenrollStudentFromClass(currentClassStudentsCourseId, s.studentId, s.studentName);
+    }
+  });
+
+  bind('assignments-cards-grid', (action, id) => {
+    const a = allAssignments.find(x => String(x.id) === String(id));
+    if (!a) return;
+    if (action === 'submit-assignment') openSubmitModal(a.id, a.title, a.mySubmissionNotes || '');
+    else if (action === 'view-submissions') openViewSubmissionsModal(a.id, a.title, a.points);
+    else if (action === 'delete-assignment') confirmDeleteAssignment(a.id, a.title);
+  });
+
+  bind('view-submissions-table-body', (action, id) => {
+    if (action !== 'grade-submission') return;
+    const s = assignmentSubmissionsMap.get(Number(id));
+    if (s) openGradeModal(s.assignmentId, s.id, s.studentName, s.assignmentPoints, s.grade ?? '', s.feedback || '');
+  });
+
+  bind('announcements-list', (action, id) => {
+    if (action !== 'delete-announcement') return;
+    const a = announcementsMap.get(Number(id));
+    if (a) confirmDeleteAnnouncement(a.id, a.title);
+  });
+
+  bind('admin-users-table', (action, id) => {
+    const u = adminUsersMap.get(Number(id));
+    if (!u) return;
+    if (action === 'edit-user') openEditUserModal(u.id, u.name, u.email, u.role, u.active);
+    else if (action === 'toggle-user-status') toggleUserStatus(u.id, !u.active, u.name);
+  });
+})();
 
 function formatDate(dateStr) {
   if (!dateStr) return '';
